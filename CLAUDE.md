@@ -41,7 +41,7 @@ Publish `index.html` with `files` = `js/core.js`, `js/feed.js`, `js/app.js` (and
 - The coach is on an individual Claude plan. Athletes are invited by email as **Editor** (the only outside level that can write); with "anyone with the link" sharing on, invited people only get view and cannot link or edit.
 - Roles (`st.role`): `coach` (page owner, or browser-only mode), `athlete` (not the owner, can read a plan: only their own), `locked` (not the owner, no plan yet: link-code form).
 - Linking: coach clicks "Create a link code" in Athlete access (under the profile), gives the code to the athlete; the athlete enters it on the locked page; the coach's page (must be open) moves the plan to `athletes/<their id>` via `moveAthlete`. "Unlink" moves it back to a random id. Account ids are never shown; names come from `user.profiles`.
-- Athletes see: their year view, checks, block and week cards (week planner, week notes and log), their competitions (on/off for competitions, priority, taper), month calendar, method. Hidden: squad, other athletes, profile fields, hand adjustments, log "Ignore", Claude review, suggestions, goals, results, notes, planning rules, backup, calendar editing. Click and change handlers also refuse everything else (`athAllowed`).
+- Athletes see: their year view, checks, block and week cards (week planner, week notes and log), their competitions (on/off for competitions, priority, taper), month calendar, method. Read-only: their results and competition scores (window and Results panel). Hidden: squad, other athletes, profile fields, hand adjustments, log "Ignore", Claude review, suggestions, goals, notes, planning rules, backup, calendar editing. Click and change handlers also refuse everything else (`athAllowed`).
 - Live sync (`startSync`): `onSnapshot` on athletes, the calendar and (coach) claims, so coach and athlete see each other's changes; writes are still whole-document, last writer wins within the half-second save delay. Remote changes re-render only when nobody is typing.
 - Limits told to the coach: an Editor can publish a new version with Claude and loosen the rules; within their own record an athlete could technically change any field (the page only offers the allowed ones). The coach's notes are kept out of reach in `private`.
 
@@ -61,13 +61,15 @@ No token is used anywhere: the session's GitHub access reads the repo, and the p
 - Key events get 3 weeks of specific preparation, a 1-week taper and an easy week after, without starting a new cycle. A key event too close to a peak's taper, a recovery or another key event gets a short taper inside the build instead (the old "quota" treatment), shown as a note.
 - Majors get a mini-taper. Minors are trained through.
 - Holiday weeks (5+ days) are their own phase with no training.
-- Competition window (coach only): clicking a competition on the year timeline, in the month calendar, in a week card or "Scores" in the event list opens `#dlg` (`compDlgHtml`/`renderDlg` in app.js) to enter or view its scores, place and reflection. It shares `resultTools` with the Results panel, so both edit the same `results` fields. `render()` redraws the window on a 0 ms timer so keyboard focus survives Tab; `st.dlgFocus` moves focus to the next score box when one appears.
+- Competition window (coach edits; athletes see it read-only, as they do a read-only Results panel): clicking a competition on the year timeline, in the month calendar, in a week card or "Scores" in the event list opens `#dlg` (`compDlgHtml`/`renderDlg` in app.js) to enter or view its scores, place and reflection. It shares `resultTools` with the Results panel, so both edit the same `results` fields. `render()` redraws the window on a 0 ms timer so keyboard focus survives Tab; `st.dlgFocus` moves focus to the next score box when one appears.
 - Week planner ("Plan sessions" on a week card): individual sessions per day, AM/PM, with a planned-against-target table. "Draft this week" (`draftWeek` in core.js) builds sessions that add up to the week's hours, shots and finals; the coach edits from there. Sessions never change the week's targets. Copy from another week and clear are there too.
 - No training is planned on competition days.
 - Weekly logs adjust the following week (see README "Weekly log"). Hand adjustments win over everything.
 - Goals use the feed README formulas exactly. A start date before the feed date uses the current level. The level needed for a medal uses the 3rd-best line for every event.
 
 ## Decisions already made
+
+- Manually entered scores stay in this app and are never written back to the rankings feed: the feed is read-only, senior ISSF results only, and its levels and venue model would no longer match the dashboard.
 
 - Route A for the rankings feed: Claude copies the feed into the database on request; no standalone server, no token.
 - Quota tick removed; Key covers it.

@@ -619,7 +619,7 @@ function renderAthlete() {
   }
   const oldTl = $("tl"),
     keep = oldTl ? oldTl.parentElement.scrollLeft : 0;
-  $("app").innerHTML = `<div class="wrap">${head}${yearHtml(a, P)}${flagsHtml(P)}${blockHtml(P)}${eventsHtml(a)}${methodHtml()}</div>`;
+  $("app").innerHTML = `<div class="wrap">${head}${yearHtml(a, P)}${flagsHtml(P)}${blockHtml(P)}${eventsHtml(a)}${resultsHtml(a, P)}${methodHtml()}</div>`;
   const tl = $("tl");
   if (tl) {
     const sc = tl.parentElement,
@@ -797,20 +797,28 @@ function notesHtml(a) {
 /* score entry shared by the Results panel and the competition window: up to three scores per
    discipline per competition (q10, q10_2, q10_3; q50 the same); ISSF scores come from the feed */
 const SK = k => [k, k + "_2", k + "_3"];
-function resultTools(a, pre) {
+function resultTools(a, pre, ro) {
   const R = a.results || {},
     FS = {},
     f = x => String(Math.round(x * 10) / 10),
     fs = e => (FS[e.id] = FS[e.id] || feedScore(a, e));
   const scoresOf = (e, k) => (fs(e)[k] ? [fs(e)[k].s] : SK(k).map(x => +(R[e.id] || {})[x]).filter(x => x > 0));
   const inp = (e, k, ph, w, num) =>
-    `<input id="${pre}-${e.id}-${k}" data-res="${e.id}|${k}" ${num ? `type="number" step="0.1" min="0" max="700"` : `maxlength="${k === "note" ? 200 : 40}"`} style="width:${w}" placeholder="${ph}" value="${esc((R[e.id] || {})[k] || "")}" aria-label="${ph} for ${esc(e.name)}">`;
+    ro
+      ? (R[e.id] || {})[k]
+        ? `<span>${esc((R[e.id] || {})[k])}</span>`
+        : `<span class="muted">—</span>`
+      : `<input id="${pre}-${e.id}-${k}" data-res="${e.id}|${k}" ${num ? `type="number" step="0.1" min="0" max="700"` : `maxlength="${k === "note" ? 200 : 40}"`} style="width:${w}" placeholder="${ph}" value="${esc((R[e.id] || {})[k] || "")}" aria-label="${ph} for ${esc(e.name)}">`;
   const qCell = (e, k) => {
     const F = fs(e)[k];
     if (F)
       return `<strong class="num">${f(F.s)}</strong> <span class="muted" style="font-size:12px" title="From the rankings feed: ${esc(F.c)}, qualification rank ${esc(F.p)}">ISSF · ${esc(F.p)}.</span>`;
-    const v = scoresOf(e, k),
-      boxes = SK(k)
+    const v = scoresOf(e, k);
+    if (ro)
+      return v.length
+        ? `<div class="scores num"><strong>${v.map(f).join(" · ")}</strong>${v.length > 1 ? `<span class="muted" style="font-size:12px">avg ${f(v.reduce((t, x) => t + x, 0) / v.length)}</span>` : ""}</div>`
+        : `<span class="muted">—</span>`;
+    const boxes = SK(k)
         .slice(0, Math.min(3, v.length + 1))
         .map((x, i) => inp(e, x, ["Score", "2nd", "3rd"][i], "76px", 1))
         .join("");
@@ -822,21 +830,22 @@ function resultTools(a, pre) {
 /* ---------- competition window: click a competition to enter or view its scores (coach only) ---------- */
 function compDlgHtml() {
   const a = cur();
-  if (!st.comp || !a || st.role !== "coach") return "";
+  if (!st.comp || !a || (st.role !== "coach" && st.role !== "athlete")) return "";
+  const ro = st.role !== "coach";
   const P = plan(view(a)),
     e = P.evs.find(x => x.id === st.comp && x.type === "comp");
   if (!e) {
     const c = st.cal.events.find(x => x.id === st.comp);
-    return dlgWrap(c ? esc(c.name) : "Competition", "", `<p style="margin:0">${c ? `${esc(c.name)} is not in ${esc(a.name)}'s plan for this season, so it has no scores here. Tick it in the event list to record scores.` : "This competition is no longer in the calendar."}</p>`);
+    return dlgWrap(c ? esc(c.name) : "Competition", "", `<p style="margin:0">${c ? `${esc(c.name)} is not in ${esc(a.name)}'s plan for this season, so it has no scores here. ${ro ? "" : "Tick it in the event list to record scores."}` : "This competition is no longer in the calendar."}</p>`);
   }
-  const { qCell, inp } = resultTools(a, "cd"),
+  const { qCell, inp } = resultTools(a, "cd", ro),
     ds = (e.disc === "both" ? ["10m", "50m"] : [e.disc]).map(d => [d === "10m" ? "q10" : "q50", discLab[d]]),
     sub = `${range(e.st, e.en)} · ${e.training ? "Training match" : tierLab[e.tier]} · ${discLab[e.disc]} · ${esc(a.name)}`,
     rows = ds.map(([k, lab]) => `<div class="dlg-row"><span class="lab">${lab} qualification</span>${qCell(e, k)}</div>`).join("");
   return dlgWrap(esc(e.name), sub, `${rows}
     <div class="dlg-row"><label class="f">Final or place${inp(e, "place", "e.g. 5th, final", "100%")}</label></div>
     <div class="dlg-row"><label class="f">Reflection${inp(e, "note", "What to take from it", "100%")}</label></div>
-    <p class="muted" style="margin:6px 0 0;font-size:12.5px">Up to three scores per discipline; the next box appears once one is filled. These are the same scores as in the Results panel.</p>`);
+    <p class="muted" style="margin:6px 0 0;font-size:12.5px">${ro ? "Scores are entered by your coach. ISSF scores come from the rankings feed." : "Up to three scores per discipline; the next box appears once one is filled. These are the same scores as in the Results panel."}</p>`);
 }
 function dlgWrap(title, sub, body) {
   return `<div class="dlg-bg" data-dlg="close"></div><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-t">
@@ -874,7 +883,8 @@ function closeComp() {
 
 function resultsHtml(a, P) {
   const cs = P.evs.filter(e => e.type === "comp").sort((x, y) => x.st - y.st),
-    { scoresOf, qCell, inp, f } = resultTools(a, "rs");
+    ro = st.role !== "coach",
+    { scoresOf, qCell, inp, f } = resultTools(a, "rs", ro);
   const stat = (k, lab, col) => {
     /* the line shows each competition's average; latest, best and average use every score */
     const per = cs.map(e => scoresOf(e, k)).filter(x => x.length),
@@ -901,7 +911,7 @@ function resultsHtml(a, P) {
     <td>${e.disc !== "50m" ? qCell(e, "q10") : ""}</td><td>${e.disc !== "10m" ? qCell(e, "q50") : ""}</td><td>${inp(e, "place", "e.g. 5th, final", "120px")}</td><td>${inp(e, "note", "What to take from it", "100%;min-width:170px")}</td></tr>`,
     )
     .join("")}</tbody></table></div>
-  <p class="muted" style="margin:8px 0 0;font-size:12.5px">Enter qualification scores as shot, up to three per discipline for competitions with several matches (a box for the next score appears once one is filled). ISSF scores fill in from the rankings feed, with the qualification rank, once the feed has them. The lines above show each competition's average in date order for this season.</p>`
+  <p class="muted" style="margin:8px 0 0;font-size:12.5px">${ro ? "Scores are entered by your coach; ISSF scores come from the rankings feed. Select a competition anywhere in the plan to see its scores. The lines above show each competition's average in date order for this season." : `Enter qualification scores as shot, up to three per discipline for competitions with several matches (a box for the next score appears once one is filled). ISSF scores fill in from the rankings feed, with the qualification rank, once the feed has them. The lines above show each competition's average in date order for this season.`}</p>`
       : `<p class="muted" style="margin:0">No competitions are ticked for ${esc(a.name)} in this season yet.</p>`
   }</section>`;
 }
@@ -1068,7 +1078,7 @@ function monthHtml(a, P) {
                 const c = e.type === "comp" ? e.tier : e.type,
                   lead = e.st === day || k === 0 || day === first,
                   more = lead && e.en > day && k < 6 && day < last;
-                return `<div class="chip ${c}${lead ? "" : " cont"}${more ? " spill" : ""}${e.type === "comp" && st.role === "coach" ? " evc" : ""}"${e.type === "comp" ? ` data-ev="${e.id}"` : ""} title="${esc(e.name)} · ${range(e.st, e.en)}${e.type === "comp" ? " · " + tierLab[e.tier] : ""}">${lead ? (c === "peak" ? "★ " : c === "key" ? "◆ " : "") + esc(e.name) : "&nbsp;"}</div>`;
+                return `<div class="chip ${c}${lead ? "" : " cont"}${more ? " spill" : ""}${e.type === "comp" && st.role !== "locked" ? " evc" : ""}"${e.type === "comp" ? ` data-ev="${e.id}"` : ""} title="${esc(e.name)} · ${range(e.st, e.en)}${e.type === "comp" ? " · " + tierLab[e.tier] : ""}">${lead ? (c === "peak" ? "★ " : c === "key" ? "◆ " : "") + esc(e.name) : "&nbsp;"}</div>`;
               })
               .join("")
           : "";
@@ -1126,7 +1136,7 @@ function laneHtml(list, CW, cls, o) {
         rows.push(0);
       }
       rows[r] = need;
-      html += `<div class="ev ${k}${e.type === "comp" && st.role === "coach" ? " evc" : ""}"${e.type === "comp" ? ` data-ev="${e.id}"` : ""} style="left:${left}px;top:${3 + r * 18}px" title="${esc(e.name)} · ${range(e.st, e.en)}${e.type === "comp" ? " · " + tierLab[e.tier] : ""}"><i style="width:${bw}px">${k === "peak" ? "★" : k === "key" ? "◆" : ""}</i>${label ? `<span>${esc(text)}</span>` : ""}</div>`;
+      html += `<div class="ev ${k}${e.type === "comp" && st.role !== "locked" ? " evc" : ""}"${e.type === "comp" ? ` data-ev="${e.id}"` : ""} style="left:${left}px;top:${3 + r * 18}px" title="${esc(e.name)} · ${range(e.st, e.en)}${e.type === "comp" ? " · " + tierLab[e.tier] : ""}"><i style="width:${bw}px">${k === "peak" ? "★" : k === "key" ? "◆" : ""}</i>${label ? `<span>${esc(text)}</span>` : ""}</div>`;
     });
   return { h: Math.max(1, rows.length) * 18 + 5, html };
 }
@@ -1418,7 +1428,7 @@ function blockHtml(P) {
       return `<article class="wkc ${w.phase}${isOpen ? " open" : ""}">
     <div><div class="lab num">Week ${w.i + 1} · ${range(w.start, w.start + 6 * DAY)}</div>
     <button class="${isOpen ? "pri " : ""}wkbtn" data-act="${isOpen ? "wk-close" : "wk-open"}" data-id="${iso(w.start)}" aria-expanded="${isOpen}">${isOpen ? "Close sessions" : nS ? `Sessions · ${nS} planned` : "Plan sessions"}</button><div class="row" style="gap:5px;margin-top:4px"><span class="pill">${esc(w.type)}</span>${w.manual ? `<span class="pill" style="border-color:var(--accent);color:var(--accent)">Hand-set</span>` : ""}${w.tags.map(t => `<span class="pill">${esc(t)}</span>`).join("")}</div></div>
-    ${w.events.length ? `<div class="evl">${w.events.map(e => `<div><strong>${e.type === "camp" ? "Camp" : e.type === "hol" ? "Holiday" : tierLab[e.tier]}${e.type === "comp" && e.tier === "peak" ? " ★" : ""}:</strong> ${e.type === "comp" && st.role === "coach" ? `<button class="link evlink" data-ev="${e.id}">${esc(e.name)}</button>` : esc(e.name)} <span class="muted">${e.type === "comp" ? discLab[e.disc] + " · " : ""}${range(e.st, e.en)}</span></div>`).join("")}</div>` : ""}
+    ${w.events.length ? `<div class="evl">${w.events.map(e => `<div><strong>${e.type === "camp" ? "Camp" : e.type === "hol" ? "Holiday" : tierLab[e.tier]}${e.type === "comp" && e.tier === "peak" ? " ★" : ""}:</strong> ${e.type === "comp" && st.role !== "locked" ? `<button class="link evlink" data-ev="${e.id}">${esc(e.name)}</button>` : esc(e.name)} <span class="muted">${e.type === "comp" ? discLab[e.disc] + " · " : ""}${range(e.st, e.en)}</span></div>`).join("")}</div>` : ""}
     <div class="stats num"><div><span class="lab">Volume</span><b>${w.load}%</b></div><div><span class="lab">Hours</span><b>${hrs(w.hours)}</b></div><div><span class="lab">Intensity</span><b>${w.inten}/10</b></div></div>
     <div class="bar">${cats.map(c => `<span style="width:${(w.split[c[0]] / tot) * 100}%;background:var(--${c[1]})"></span>`).join("")}</div>
     <div class="split num">${cats
@@ -1823,7 +1833,7 @@ document.addEventListener("click", e => {
     return;
   }
   const evEl = e.target.closest("[data-ev]");
-  if (evEl && st.role === "coach" && !e.target.closest("#sq")) {
+  if (evEl && (st.role === "coach" || st.role === "athlete") && !e.target.closest("#sq")) {
     e.preventDefault();
     openComp(evEl.dataset.ev);
     return;
