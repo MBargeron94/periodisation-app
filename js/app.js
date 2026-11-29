@@ -799,13 +799,25 @@ function resultsHtml(a, P) {
   cs.forEach(e => {
     FS[e.id] = feedScore(a, e);
   });
-  const scoreOf = (e, k) => (FS[e.id][k] ? FS[e.id][k].s : +(R[e.id] || {})[k]);
-  const qCell = (e, k) =>
-    FS[e.id][k]
-      ? `<strong class="num">${f(FS[e.id][k].s)}</strong> <span class="muted" style="font-size:12px" title="From the rankings feed: ${esc(FS[e.id][k].c)}, qualification rank ${esc(FS[e.id][k].p)}">ISSF · ${esc(FS[e.id][k].p)}.</span>`
-      : inp(e, k, "Score", "76px", 1);
+  /* up to three scores per discipline per competition: q10, q10_2, q10_3 (q50 the same) */
+  const SK = k => [k, k + "_2", k + "_3"];
+  const scoresOf = (e, k) =>
+    FS[e.id][k] ? [FS[e.id][k].s] : SK(k).map(x => +(R[e.id] || {})[x]).filter(x => x > 0);
+  const qCell = (e, k) => {
+    if (FS[e.id][k])
+      return `<strong class="num">${f(FS[e.id][k].s)}</strong> <span class="muted" style="font-size:12px" title="From the rankings feed: ${esc(FS[e.id][k].c)}, qualification rank ${esc(FS[e.id][k].p)}">ISSF · ${esc(FS[e.id][k].p)}.</span>`;
+    const v = scoresOf(e, k),
+      boxes = SK(k)
+        .slice(0, Math.min(3, v.length + 1))
+        .map((x, i) => inp(e, x, ["Score", "2nd", "3rd"][i], "76px", 1))
+        .join("");
+    return `<div class="scores">${boxes}${v.length > 1 ? `<span class="muted num" style="font-size:12px">avg ${f(v.reduce((t, x) => t + x, 0) / v.length)}</span>` : ""}</div>`;
+  };
   const stat = (k, lab, col) => {
-    const v = cs.map(e => scoreOf(e, k)).filter(x => x > 0);
+    /* the line shows each competition's average; latest, best and average use every score */
+    const per = cs.map(e => scoresOf(e, k)).filter(x => x.length),
+      all = per.flat(),
+      v = per.map(x => x.reduce((t, y) => t + y, 0) / x.length);
     if (!v.length) return "";
     const lo = Math.min(...v),
       hi = Math.max(...v),
@@ -813,7 +825,7 @@ function resultsHtml(a, P) {
       H = 34,
       X = i => 6 + (i * (W - 12)) / Math.max(1, v.length - 1),
       Y = x => (hi === lo ? H / 2 : H - 6 - ((x - lo) / (hi - lo)) * (H - 12));
-    return `<div class="rstat"><span class="lab">${lab}</span><div class="num"><b>${f(v[v.length - 1])}</b> latest · best ${f(hi)} · average ${f(v.reduce((t, x) => t + x, 0) / v.length)} · ${v.length} result${v.length === 1 ? "" : "s"}</div>
+    return `<div class="rstat"><span class="lab">${lab}</span><div class="num"><b>${f(all[all.length - 1])}</b> latest · best ${f(Math.max(...all))} · average ${f(all.reduce((t, x) => t + x, 0) / all.length)} · ${all.length} score${all.length === 1 ? "" : "s"}${all.length > v.length ? ` in ${v.length} competition${v.length === 1 ? "" : "s"}` : ""}</div>
       ${v.length > 1 ? `<svg width="${W}" height="${H}" role="img" aria-label="${lab} scores in date order, from ${f(v[0])} to ${f(v[v.length - 1])}"><polyline points="${v.map((x, i) => X(i) + "," + Y(x)).join(" ")}" fill="none" stroke="var(--${col})" stroke-width="1.8"/>${v.map((x, i) => `<circle cx="${X(i)}" cy="${Y(x)}" r="${i === v.length - 1 ? 3.5 : 2.2}" fill="var(--${col})"><title>${f(x)}</title></circle>`).join("")}</svg>` : ""}</div>`;
   };
   const inp = (e, k, ph, w, num) =>
@@ -829,7 +841,7 @@ function resultsHtml(a, P) {
     <td>${e.disc !== "50m" ? qCell(e, "q10") : ""}</td><td>${e.disc !== "10m" ? qCell(e, "q50") : ""}</td><td>${inp(e, "place", "e.g. 5th, final", "120px")}</td><td>${inp(e, "note", "What to take from it", "100%;min-width:170px")}</td></tr>`,
     )
     .join("")}</tbody></table></div>
-  <p class="muted" style="margin:8px 0 0;font-size:12.5px">Enter qualification scores as shot. ISSF scores fill in from the rankings feed, with the qualification rank, once the feed has them. The lines above show all scores in date order for this season.</p>`
+  <p class="muted" style="margin:8px 0 0;font-size:12.5px">Enter qualification scores as shot, up to three per discipline for competitions with several matches (a box for the next score appears once one is filled). ISSF scores fill in from the rankings feed, with the qualification rank, once the feed has them. The lines above show each competition's average in date order for this season.</p>`
       : `<p class="muted" style="margin:0">No competitions are ticked for ${esc(a.name)} in this season yet.</p>`
   }</section>`;
 }
@@ -2396,7 +2408,16 @@ document.addEventListener("change", e => {
     mutate(a => {
       a.results = Object.assign({}, a.results);
       const r = (a.results[id] = Object.assign({}, a.results[id]));
-      if (v) r[k] = k === "q10" || k === "q50" ? +v : v;
+      const m = /^(q10|q50)(_[23])?$/.exec(k);
+      if (m) {
+        /* keep a discipline's scores in order without gaps, so clearing one moves the later ones up */
+        const keys = [m[1], m[1] + "_2", m[1] + "_3"],
+          vals = keys.map(x => (x === k ? (v ? +v : null) : r[x])).filter(x => x != null && x !== "" && +x > 0);
+        keys.forEach((x, i) => {
+          if (vals[i] != null) r[x] = +vals[i];
+          else delete r[x];
+        });
+      } else if (v) r[k] = v;
       else delete r[k];
       if (!Object.keys(r).length) delete a.results[id];
     });
