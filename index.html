@@ -124,6 +124,16 @@ details.adj[open]>summary{margin-bottom:6px}
 details.adj input[type=number]{width:70px}
 textarea{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:6px 8px}
 textarea{width:100%;resize:vertical}
+/* competition window */
+.dlg-bg{position:fixed;inset:0;z-index:40;background:color-mix(in srgb,var(--fg) 35%,transparent)}
+.dlg{position:fixed;z-index:41;left:50%;top:calc(env(safe-area-inset-top,0px) + 48px);transform:translateX(-50%);width:min(560px,calc(100vw - 32px));max-height:calc(100vh - 96px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px;box-shadow:0 12px 40px color-mix(in srgb,var(--fg) 25%,transparent);display:flex;flex-direction:column;gap:10px}
+.dlg-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.dlg-row{display:flex;flex-direction:column;gap:4px}
+.dlg-row input[type=number]{width:96px}
+.evc{cursor:pointer}
+.ev.evc:hover i{outline:2px solid var(--accent);outline-offset:1px}
+.chip.evc:hover{outline:2px solid var(--accent)}
+.evlink{padding:0;text-align:left}
 .scores{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 .rstat{display:flex;flex-direction:column;gap:2px;font-size:12.5px}
 .rstat b{font-family:var(--display);font-size:18px}
@@ -238,6 +248,7 @@ label.chk{display:flex;align-items:center;gap:6px;font-size:13px;padding-bottom:
   </header>
   <div id="notice"></div>
   <div id="app"><div class="panel empty"><h2>Loading your athletes…</h2></div></div>
+  <div id="dlg" hidden></div>
 </div>
 <script src="js/core.js"></script>
 <script src="js/feed.js"></script>

@@ -61,6 +61,7 @@ No token is used anywhere: the session's GitHub access reads the repo, and the p
 - Key events get 3 weeks of specific preparation, a 1-week taper and an easy week after, without starting a new cycle. A key event too close to a peak's taper, a recovery or another key event gets a short taper inside the build instead (the old "quota" treatment), shown as a note.
 - Majors get a mini-taper. Minors are trained through.
 - Holiday weeks (5+ days) are their own phase with no training.
+- Competition window (coach only): clicking a competition on the year timeline, in the month calendar, in a week card or "Scores" in the event list opens `#dlg` (`compDlgHtml`/`renderDlg` in app.js) to enter or view its scores, place and reflection. It shares `resultTools` with the Results panel, so both edit the same `results` fields. `render()` redraws the window on a 0 ms timer so keyboard focus survives Tab; `st.dlgFocus` moves focus to the next score box when one appears.
 - Week planner ("Plan sessions" on a week card): individual sessions per day, AM/PM, with a planned-against-target table. "Draft this week" (`draftWeek` in core.js) builds sessions that add up to the week's hours, shots and finals; the coach edits from there. Sessions never change the week's targets. Copy from another week and clear are there too.
 - No training is planned on competition days.
 - Weekly logs adjust the following week (see README "Weekly log"). Hand adjustments win over everything.
